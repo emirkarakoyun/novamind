@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NovaMind | Live Posture Analysis</title>
+<style>
+:root{font-family:Inter,system-ui,Arial,sans-serif;color:#17304c;background:#f2f6fb}*{box-sizing:border-box}body{margin:0}header{padding:24px max(24px,calc((100vw - 1100px)/2));background:#133963;color:white}header h1{margin:0;font-size:27px}header p{margin:6px 0 0;color:#ccdef1}main{max-width:1100px;margin:28px auto;padding:0 18px}.layout{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(280px,1fr);gap:20px}.panel{background:#fff;border:1px solid #dde6f1;border-radius:16px;padding:20px;box-shadow:0 4px 14px #15385b08}.video{position:relative;background:#142438;border-radius:12px;overflow:hidden;aspect-ratio:4/3}video,canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;transform:scaleX(-1)}canvas{pointer-events:none}video{background:#142438}.placeholder{position:absolute;inset:0;display:grid;place-items:center;color:#aabed4;text-align:center;padding:30px}button{border:0;border-radius:10px;padding:12px 18px;font-weight:700;cursor:pointer;background:#1766b8;color:#fff}button:disabled{opacity:.5;cursor:not-allowed}button.secondary{background:#eaf0f8;color:#17304c}.buttons{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap}#status{font-size:14px;color:#526779;margin-top:13px;min-height:22px}.metrics{display:grid;grid-template-columns:1fr 1fr;gap:12px}.metric{padding:17px;background:#f4f8fd;border-radius:12px}.metric span{display:block;color:#5d7082;font-size:13px}.metric strong{display:block;font-size:28px;margin-top:6px}.metric.score{grid-column:span 2;background:#eaf3ff}.notice{padding:15px;border-radius:10px;background:#edf2f7;margin-top:15px;line-height:1.5}.notice.good{background:#e6f7ed;color:#176c43}.notice.bad{background:#fff0eb;color:#a13b24}.controls{display:grid;gap:14px;margin-top:20px}label{font-size:14px;display:block}.control{display:flex;justify-content:space-between;gap:10px}.control input{width:100%;accent-color:#1766b8}small{color:#64778b}.privacy{margin-top:20px;font-size:13px;color:#66788a;line-height:1.6}@media(max-width:780px){.layout{grid-template-columns:1fr}header{padding:20px}}
+
+.report{margin-top:22px}.report[hidden]{display:none}.report-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.summary-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:15px}.summary-stat{background:#f4f8fd;border-radius:12px;padding:16px}.summary-stat span{font-size:13px;color:#5d7082;display:block}.summary-stat strong{font-size:23px;margin-top:5px;display:block}.charts{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:18px}.chart-wrap{border:1px solid #dfe8f2;padding:12px;border-radius:12px;min-width:0}.chart-wrap h3{font-size:15px;margin:0 0 10px}.chart-wrap canvas{position:static;transform:none;object-fit:initial;display:block;width:100%;height:220px}.report-note{font-size:13px;color:#64778b;line-height:1.5;margin-top:12px}@media(max-width:780px){.summary-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.charts{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header><h1>NovaMind</h1><p>AI-Powered Real-Time Posture Awareness</p></header>
+<main><div class="layout">
+<section class="panel"><h2>Live Camera</h2><p><small>Sit sideways so your ear, shoulder, and hip are visible.</small></p>
+<div class="video"><video id="camera" autoplay muted playsinline></video><canvas id="overlay"></canvas><div class="placeholder" id="placeholder">Press Start to turn on your camera.</div></div>
+<div class="buttons"><button id="start">▶ Start</button><button id="stop" class="secondary" disabled>■ Stop</button></div><div id="status" role="status">Ready.</div></section>
+<section class="panel"><h2>Posture Analysis</h2><div class="metrics"><div class="metric"><span>Neck angle</span><strong id="neck">—</strong></div><div class="metric"><span>Torso angle</span><strong id="torso">—</strong></div><div class="metric score"><span>Live posture score (0–100)</span><strong id="score">—</strong></div></div><div id="notice" class="notice">Live posture feedback will appear here once analysis starts.</div>
+<div class="controls"><label><div class="control"><span>Neck threshold</span><b id="neckValue">30°</b></div><input id="neckThr" type="range" min="10" max="60" value="30"></label><label><div class="control"><span>Torso threshold</span><b id="torsoValue">15°</b></div><input id="torsoThr" type="range" min="5" max="40" value="15"></label><label><div class="control"><span>Alert delay</span><b id="alertValue">10 sec</b></div><input id="alertSecs" type="range" min="3" max="120" value="10"></label></div>
+<p class="privacy">Camera footage is analyzed in your browser. Video is not uploaded to a server, and session history is not saved. The score is experimental posture-awareness feedback, not a medical assessment.</p></section>
+</div>
+<section id="report" class="panel report" hidden aria-live="polite">
+<div class="report-head"><div><h2 style="margin:0">📊 Session Summary</h2><small>Results from your most recent session</small></div><button id="downloadCsv" class="secondary">↓ Download CSV</button></div>
+<div class="summary-grid"><div class="summary-stat"><span>Average score</span><strong id="avgScore">—</strong></div><div class="summary-stat"><span>Good posture rate</span><strong id="goodRatio">—</strong></div><div class="summary-stat"><span>Session duration</span><strong id="duration">—</strong></div><div class="summary-stat"><span>Longest poor-posture period</span><strong id="badStreak">—</strong></div></div>
+<div class="charts"><div class="chart-wrap"><h3>Posture score over time</h3><canvas id="scoreChart" role="img" aria-label="Posture score over time chart"></canvas></div><div class="chart-wrap"><h3>Neck and torso angles (°)</h3><canvas id="angleChart" role="img" aria-label="Neck and torso angles over time chart"></canvas></div></div>
+<p id="reportNote" class="report-note"></p>
+</section></main>
+<script type="module">
+import {FilesetResolver,PoseLandmarker} from 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@latest/vision_bundle.mjs';
+const $=id=>document.getElementById(id);
+const video=$('camera'),canvas=$('overlay'),ctx=canvas.getContext('2d');
+const start=$('start'),stop=$('stop'),status=$('status'),notice=$('notice');
+let stream=null,pose=null,running=false,lastTime=-1,firstBad=null,lastFrame=0;
+let sessionStart=0,sessionEnd=0,lastSample=0,samples=[],badStreakStart=null,longestBadMs=0,lastCsv='';
+const idx={left:[7,11,23],right:[8,12,24]};
+for(const [input,out,suffix] of [['neckThr','neckValue','°'],['torsoThr','torsoValue','°'],['alertSecs','alertValue',' sec']]) $(input).addEventListener('input',()=>$(out).textContent=$(input).value+suffix);
+function resetMetrics(){for(const n of ['neck','torso','score']) $(n).textContent='—'}
+function angle(bottom,top){return Math.abs(Math.atan2(top.x-bottom.x,bottom.y-top.y)*180/Math.PI)}
+function setMessage(msg,style=''){notice.textContent=msg;notice.className='notice '+style}
+function finishBadStreak(now){if(badStreakStart!==null){longestBadMs=Math.max(longestBadMs,now-badStreakStart);badStreakStart=null}}
+function beginSession(){sessionStart=performance.now();sessionEnd=0;lastSample=0;samples=[];badStreakStart=null;longestBadMs=0;lastCsv='';$('report').hidden=true;}
+function recordSample(t,neck,torso,score,good){
+  if(good) finishBadStreak(t); else if(badStreakStart===null) badStreakStart=t;
+  if(lastSample!==0 && t-lastSample<1000)return;
+  lastSample=t;
+  samples.push({seconds:Math.round((t-sessionStart)/100)/10,neck:+neck.toFixed(1),torso:+torso.toFixed(1),score:+score.toFixed(1),good:good?1:0});
+}
+function drawChart(canvasId,series,maxY){
+ const c=$(canvasId),width=Math.max(320,c.clientWidth||380),height=220,dpr=window.devicePixelRatio||1;
+ c.width=Math.round(width*dpr);c.height=Math.round(height*dpr);
+ const g=c.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,width,height);
+ const L=39,R=13,T=12,B=31,W=width-L-R,H=height-T-B;
+ g.font='12px system-ui';g.textAlign='right';g.fillStyle='#66788a';g.strokeStyle='#e6edf5';g.lineWidth=1;
+ for(let k=0;k<=4;k++){let y=T+H*k/4;g.beginPath();g.moveTo(L,y);g.lineTo(L+W,y);g.stroke();g.fillText(String(Math.round(maxY*(1-k/4))),L-7,y+4)}
+ const end=Math.max(1,samples[samples.length-1]?.seconds||1);
+ g.textAlign='center';g.fillText('Time (sec)',L+W/2,height-4);
+ g.textAlign='right';g.fillText(end.toFixed(0)+' sec',L+W,height-18);
+ for(const {key,color,label} of series){g.strokeStyle=color;g.lineWidth=2.5;g.beginPath();let drawn=false;
+  for(const sample of samples){const x=L+W*sample.seconds/end,y=T+H*(1-Math.min(maxY,Math.max(0,sample[key]))/maxY);if(!drawn)g.moveTo(x,y);else g.lineTo(x,y);drawn=true}
+  if(drawn)g.stroke();}
+ let x=L+8;g.textAlign='left';
+ for(const {color,label} of series){g.fillStyle=color;g.fillRect(x,T+7,12,3);g.fillStyle='#526779';g.fillText(label,x+17,T+12);x+=label.length*7+32;}
+}
+function buildCsv(){return ['time_seconds,neck_degrees,torso_degrees,score,good_posture',...samples.map(r=>[r.seconds,r.neck,r.torso,r.score,r.good].join(','))].join('\r\n')}
+function showReport(){
+ $('report').hidden=false;
+ const total=Math.max(0,sessionEnd-sessionStart)/1000;
+ $('duration').textContent=(total/60).toFixed(1)+' min';
+ $('badStreak').textContent=Math.round(longestBadMs/1000)+' sec';
+ if(!samples.length){$('avgScore').textContent='—';$('goodRatio').textContent='—';$('reportNote').textContent='No valid posture measurements were collected. Make sure your ear, shoulder, and hip are visible to the camera.';$('downloadCsv').disabled=true;}
+ else{$('avgScore').textContent=(samples.reduce((a,r)=>a+r.score,0)/samples.length).toFixed(0)+'/100';$('goodRatio').textContent='%'+(100*samples.reduce((a,r)=>a+r.good,0)/samples.length).toFixed(0);$('reportNote').textContent=samples.length+' measurements (approximately once per second). Periods without valid measurements are not counted as good posture. These results are not a medical assessment.';$('downloadCsv').disabled=false;}
+ lastCsv=buildCsv();
+ requestAnimationFrame(()=>{drawChart('scoreChart',[{key:'score',color:'#1766b8',label:'Score'}],100);drawChart('angleChart',[{key:'neck',color:'#1766b8',label:'Neck'},{key:'torso',color:'#ed8b38',label:'Torso'}],Math.max(60,Math.ceil(Math.max(...samples.map(r=>Math.max(r.neck,r.torso)),0)/20)*20));});
+}
+$('downloadCsv').addEventListener('click',()=>{if(!samples.length)return;const blob=new Blob(['\uFEFF'+lastCsv],{type:'text/csv;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='novamind_session.csv';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000)});
+function stopCamera(){const wasRunning=running;const end=performance.now();if(wasRunning){sessionEnd=end;finishBadStreak(end)}running=false;if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}video.srcObject=null;ctx.clearRect(0,0,canvas.width,canvas.height);$('placeholder').hidden=false;stop.disabled=true;start.disabled=false;firstBad=null;resetMetrics();status.textContent='Camera stopped.';setMessage('Analysis stopped.');if(wasRunning)showReport();}
+stop.addEventListener('click',stopCamera);
+async function initModel(){if(pose)return;status.textContent='Loading AI model (internet connection required)...';const vision=await FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@latest/wasm');pose=await PoseLandmarker.createFromOptions(vision,{baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/latest/pose_landmarker_lite.task',delegate:'CPU'},runningMode:'VIDEO',numPoses:1,minPoseDetectionConfidence:.5,minPosePresenceConfidence:.5,minTrackingConfidence:.5});}
+start.addEventListener('click',async()=>{start.disabled=true;try{if(!navigator.mediaDevices?.getUserMedia)throw Error('Camera access requires localhost or HTTPS.');await initModel();stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:'user',width:{ideal:640},height:{ideal:480}}});video.srcObject=stream;await video.play();canvas.width=video.videoWidth;canvas.height=video.videoHeight;running=true;beginSession();firstBad=null;lastTime=-1;lastFrame=0;$('placeholder').hidden=true;stop.disabled=false;status.textContent='Camera on. Analyzing posture...';requestAnimationFrame(tick)}catch(e){status.textContent='Could not start: '+e.message;setMessage('Could not access the camera or AI model. Check camera permissions and your internet connection.','bad');if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;start.disabled=false;stop.disabled=true;}});
+function tick(){if(!running)return;requestAnimationFrame(tick);if(video.readyState<2||video.currentTime===lastTime)return;lastTime=video.currentTime;const t=performance.now();if(t-lastFrame<65)return;lastFrame=t;
+let result;try{result=pose.detectForVideo(video,t)}catch(e){status.textContent='Analysis error: '+e.message;stopCamera();return}
+ctx.clearRect(0,0,canvas.width,canvas.height);const lms=result.landmarks?.[0];if(!lms){firstBad=null;finishBadStreak(t);resetMetrics();setMessage('No person detected. Sit sideways in front of the camera.');return}
+const visibility=side=>side.reduce((s,i)=>s+(lms[i].visibility??0),0)/3;const side=visibility(idx.left)>=visibility(idx.right)?idx.left:idx.right;if(visibility(side)<.5){firstBad=null;finishBadStreak(t);resetMetrics();setMessage('Your ear, shoulder, and hip are not clearly visible.');return}
+const [ear,shoulder,hip]=side.map(i=>lms[i]);const neck=angle(shoulder,ear),torso=angle(hip,shoulder);const neckThr=Number($('neckThr').value),torsoThr=Number($('torsoThr').value),good=neck<=neckThr&&torso<=torsoThr;const score=Math.max(0,Math.min(100,100-2*Math.max(0,neck-neckThr)-3*Math.max(0,torso-torsoThr)));
+$('neck').textContent=neck.toFixed(0)+'°';$('torso').textContent=torso.toFixed(0)+'°';$('score').textContent=score.toFixed(0)+'/100';recordSample(t,neck,torso,score,good);
+const color=good?'#42d68a':'#ff645d';ctx.strokeStyle=color;ctx.fillStyle=color;ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(ear.x*canvas.width,ear.y*canvas.height);ctx.lineTo(shoulder.x*canvas.width,shoulder.y*canvas.height);ctx.lineTo(hip.x*canvas.width,hip.y*canvas.height);ctx.stroke();for(const p of [ear,shoulder,hip]){ctx.beginPath();ctx.arc(p.x*canvas.width,p.y*canvas.height,7,0,2*Math.PI);ctx.fill()}
+if(good){firstBad=null;setMessage('✓ Good posture! Keep it up.','good')}else{if(firstBad===null)firstBad=t;const elapsed=(t-firstBad)/1000;if(elapsed>=Number($('alertSecs').value))setMessage('⚠ '+Math.floor(elapsed)+' seconds of poor posture. Try sitting upright or taking a short break.','bad');else setMessage('⚠ Try aligning your head and shoulders comfortably.','bad')}
+}
+window.addEventListener('pagehide',()=>{if(stream)stream.getTracks().forEach(t=>t.stop())});
+</script></body></html>
